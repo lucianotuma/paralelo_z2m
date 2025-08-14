@@ -1,0 +1,44 @@
+blueprint:
+  name: Paralelo Virtual – Shared On/Off State
+  description: |
+    Sincroniza o estado (Liga/Desliga) de um grupo de entidades.
+    Se qualquer entidade do grupo for alterada para On/Off, 
+    todas as outras serão definidas para o mesmo estado.
+  domain: automation
+  input:
+    switch_entities:
+      name: Entidades On/Off para sincronizar
+      selector:
+        entity:
+          domain: 
+            - switch
+            - light
+            - fan
+          multiple: true
+mode: single
+max_exceeded: silent
+
+trigger:
+  - platform: state
+    entity_id: !input switch_entities
+    from:
+      - "on"
+      - "off"
+    to:
+      - "on"
+      - "off"
+variables:
+  entities: !input switch_entities
+  value: "{{ trigger.to_state.state }}"
+  targets: >
+    {{ expand(entities) 
+       | rejectattr('entity_id','eq', trigger.entity_id) 
+       | selectattr('state','!=', value) 
+       | map(attribute='entity_id') | list }}
+condition:
+  - condition: template
+    value_template: "{{ targets | length > 0 }}"
+action:
+  - service: "homeassistant.turn_{{ value }}"
+    target:
+      entity_id: "{{ targets }}"
